@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#122f2c" />
+    <title>КАТЯ • До зарплаты</title>
+    <link rel="icon" href="./assets/images/five.svg" />
+    <style>
+      body {
+        margin: 0;
+        background: #102e2a;
+        color: #fff9de;
+        font:
+          16px Arial,
+          sans-serif;
+      }
+      #load {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        z-index: 100;
+        background: radial-gradient(ellipse at top, #325749, #102623);
+        overflow: auto;
+      }
+      #load article {
+        width: min(82vw, 410px);
+        padding: 22px 0;
+      }
+      #load strong {
+        font: bold 26px Arial;
+        letter-spacing: -1px;
+      }
+      progress {
+        width: 100%;
+        accent-color: #c8ed76;
+        height: 12px;
+      }
+      #reason {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        user-select: text;
+        font: 14px/1.5 monospace;
+      }
+      #load button {
+        margin: 3px;
+        padding: 12px;
+        border: 0;
+        border-radius: 12px;
+        background: #d3ed91;
+        color: #142e23;
+      }
+    </style>
+    <script>
+      const version = '1.0.0';
+      let stage = 'Подготовка игры',
+        timer,
+        failed = false;
+      function fail(error, file = '') {
+        if (failed) return;
+        failed = true;
+        clearTimeout(timer);
+        const show = () => {
+          document.getElementById('load').style.display = 'grid';
+          const report = document.getElementById('reason');
+          report.textContent =
+            'Причина: ' +
+            (error.message || error) +
+            '\nЭтап: ' +
+            stage +
+            '\nФайл: ' +
+            (file || error.stack?.split('\n')[1] || location.href) +
+            '\nВерсия игры: ' +
+            version;
+          document.getElementById('status').hidden = true;
+          document.getElementById('fault').hidden = false;
+          document.getElementById('details').onclick = () =>
+            (document.getElementById('extra').textContent =
+              navigator.userAgent +
+              '\n' +
+              (error.stack || '') +
+              '\nПроверьте HTTPS, имена файлов и тип text/javascript или application/javascript у модулей .js.');
+          document.getElementById('copy').onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(report.textContent);
+              document.getElementById('copy').textContent = 'Скопировано';
+            } catch {
+              getSelection().selectAllChildren(report);
+            }
+          };
+        };
+        if (document.getElementById('reason')) show();
+        else addEventListener('DOMContentLoaded', show);
+      }
+      addEventListener(
+        'error',
+        (e) => {
+          if (e.target?.id === 'tgsdk') return;
+          if (e.target !== window) {
+            fail('Не удалось загрузить ресурс', e.target.src || e.target.href);
+          } else fail(e.error || e.message, e.filename);
+        },
+        true,
+      );
+      addEventListener('unhandledrejection', (e) => fail(e.reason || 'Ошибка инициализации'));
+      async function step(label, n) {
+        stage = label;
+        document.getElementById('phase').textContent = label;
+        document.querySelector('progress').value = n;
+        clearTimeout(timer);
+        if (n < 8)
+          timer = setTimeout(
+            () => fail('Превышено время ожидания. Проверьте соединение и файлы проекта.'),
+            35000,
+          );
+        await new Promise((resolve) => setTimeout(resolve, 24));
+      }
+    </script>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      { "imports": { "three": "./js/three.js" } }
+    </script>
+    <script async id="tgsdk" src="https://telegram.org/js/telegram-web-app.js"></script>
+  </head>
+  <body>
+    <div id="load">
+      <article>
+        <strong>КАТЯ: ДО ЗАРПЛАТЫ</strong>
+        <div id="status">
+          <p id="phase">Подготовка игры</p>
+          <progress value="0" max="8"></progress>
+        </div>
+        <div hidden id="fault">
+          <h2>Не удалось запустить игру</h2>
+          <pre id="reason"></pre>
+          <button onclick="location.reload()">Повторить запуск</button
+          ><button id="copy">Скопировать ошибку</button> <button id="details">Открыть диагностику</button>
+          <p id="extra"></p>
+        </div>
+      </article>
+    </div>
+    <canvas id="view"></canvas>
+    <div id="screen">
+      <div id="layer"></div>
+      <div id="panel"></div>
+      <div id="toast" role="status"></div>
+    </div>
+    <div id="fade"></div>
+    <script>
+      (async () => {
+        await step('Загрузка движка', 1);
+        if (!HTMLScriptElement.supports?.('importmap'))
+          throw Error('Обновите браузер или WebView для поддержки карт импорта.');
+        if (!document.querySelector('#view').getContext('webgl2', { antialias: true, alpha: false }))
+          throw Error('Необходим WebGL 2. Включите аппаратное ускорение или обновите браузер.');
+        await (await import('./js/main.js')).boot();
+        if (!failed) {
+          document.getElementById('load').style.display = 'none';
+          stage = 'Игра';
+        }
+      })().catch((e) => fail(e, e.message?.match(/https?:[^\s]+/)?.[0]));
+    </script>
+  </body>
+</html>
